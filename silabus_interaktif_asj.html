@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silabus Interaktif: Administrasi Sistem Jaringan (ASJ)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Chosen Palette: Ocean Tech (Deep Navy #0F172A, Primary Blue #3B82F6, Soft Background #F8FAFC, Accent Teal #0D9488, Slate Text #475569, White #FFFFFF) -->
+    
+    <!-- Application Structure Plan: 
+         A functional, educational dashboard layout.
+         1. Header & Intro: Establishes the context of the curriculum (Fase F, PjBL).
+         2. Overview Section: Uses a Bar Chart to show the distribution of Jam Pelajaran (JP) across all 10 modules, giving a quick macro view of time investment.
+         3. Interactive Curriculum Explorer: A Master-Detail layout. The left side lists modules grouped by semester. Clicking a module dynamically populates the right panel with specific objectives, materials, and practical tasks using Vanilla JS. This prevents overwhelming the user with a massive wall of text.
+         4. Assessment & Tools: Combines a Doughnut Chart (for grading weights) and a structured grid (for required tools) to summarize practical execution requirements. -->
+
+    <!-- Visualization & Content Choices: 
+         - Goal: Compare (JP per Module) -> Viz: Bar Chart (Chart.js) -> Interaction: Hover for exact JP and semester info -> Justification: Clearly contrasts the 15 JP vs 20 JP modules across the academic year. Library: Chart.js.
+         - Goal: Detail/Drill-down -> Viz: Interactive Master-Detail List (HTML/Tailwind + JS) -> Interaction: Click module button to update details -> Justification: Allows targeted reading of syllabus components without excessive scrolling. 
+         - Goal: Inform (Assessment Weights) -> Viz: Doughnut Chart (Chart.js) -> Interaction: Hover for percentages -> Justification: Visually reinforces the heavy emphasis (60%) on functional practical skills. Library: Chart.js.
+         - Goal: Organize (Tools) -> Viz: Card Grid (HTML/Tailwind) -> Interaction: Static -> Justification: Cleanly categorizes hardware, software, and clients. -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F8FAFC; color: #0F172A; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+
+        .chart-container-small {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 250px;
+            max-height: 300px;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+        .module-btn { transition: all 0.2s; }
+        .module-btn.active { background-color: #EFF6FF; border-left-color: #3B82F6; color: #1D4ED8; font-weight: 600; }
+        .module-btn:hover:not(.active) { background-color: #F1F5F9; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-[#0F172A] text-white py-12 px-4 sm:px-6 lg:px-8 border-b-4 border-[#3B82F6]">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center gap-4 mb-4">
+                <span class="text-4xl">🖥️</span>
+                <div>
+                    <h1 class="text-3xl font-bold tracking-tight">Administrasi Sistem Jaringan (ASJ)</h1>
+                    <p class="text-[#94A3B8] text-sm mt-1">Konsentrasi Keahlian TKJ — Fase F (Kelas XI) | Kepmendikdasmen No. 046/H/KR/2025</p>
+                </div>
+            </div>
+            <p class="text-lg max-w-3xl leading-relaxed text-gray-300 mt-6">
+                Fokus pada instalasi, konfigurasi, pengamanan, dan pengujian layanan sistem operasi server. Pembelajaran dirancang menggunakan pendekatan <strong>Project-Based Learning (PjBL)</strong> dengan skenario industri nyata berbasis virtualisasi.
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+
+        <section id="overview" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-[#0F172A] mb-2 flex items-center gap-2">📊 Alokasi Waktu Pembelajaran</h2>
+                <p class="text-[#475569] leading-relaxed">
+                    Bagian ini memberikan gambaran visual mengenai distribusi <strong>160 Jam Pelajaran (JP)</strong> selama satu tahun ajaran. Anda dapat melihat proporsi waktu yang dialokasikan untuk setiap modul secara berurutan, dari fondasi dasar di Semester Ganjil hingga implementasi layanan lanjut di Semester Genap.
+                </p>
+            </div>
+            <div class="w-full">
+                <div class="chart-container">
+                    <canvas id="jpBarChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="explorer">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-[#0F172A] mb-2 flex items-center gap-2">🧭 Eksplorasi Kurikulum Interaktif</h2>
+                <p class="text-[#475569] leading-relaxed">
+                    Jelajahi rincian materi dari setiap modul pembelajaran. Silakan klik pada daftar modul di sebelah kiri untuk melihat tujuan pembelajaran, rincian materi, dan kegiatan praktik yang harus dicapai pada panel sebelah kanan. Struktur ini mempermudah pemahaman alur kompetensi dari makro ke mikro.
+                </p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-6">
+                <div class="lg:w-1/3 flex flex-col gap-4">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 flex justify-between items-center">
+                            <span>Semester 1 (Ganjil)</span>
+                            <span class="bg-[#3B82F6] text-white text-xs px-2 py-1 rounded-full">80 JP</span>
+                        </div>
+                        <div class="flex flex-col" id="semester1-list"></div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 flex justify-between items-center">
+                            <span>Semester 2 (Genap)</span>
+                            <span class="bg-[#0D9488] text-white text-xs px-2 py-1 rounded-full">80 JP</span>
+                        </div>
+                        <div class="flex flex-col" id="semester2-list"></div>
+                    </div>
+                </div>
+
+                <div class="lg:w-2/3">
+                    <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 h-full sticky top-6">
+                        <div class="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
+                            <div>
+                                <span id="detail-semester" class="text-xs font-bold tracking-wider uppercase text-[#3B82F6] mb-1 block">Semester 1</span>
+                                <h3 id="detail-title" class="text-2xl font-bold text-[#0F172A]">Modul 1: Pengenalan & Instalasi OS</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-sm text-slate-500 block">Alokasi</span>
+                                <span id="detail-jp" class="text-xl font-black text-[#0F172A]">15 JP</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-bold text-[#0F172A] flex items-center gap-2 mb-2">🎯 Tujuan Pembelajaran</h4>
+                                <p id="detail-goal" class="text-[#475569] text-sm leading-relaxed bg-slate-50 p-4 rounded-lg border border-slate-100"></p>
+                            </div>
+
+                            <div>
+                                <h4 class="font-bold text-[#0F172A] flex items-center gap-2 mb-2">📚 Rincian Materi</h4>
+                                <ul id="detail-materials" class="list-disc list-outside ml-5 text-[#475569] text-sm space-y-1"></ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-bold text-[#0F172A] flex items-center gap-2 mb-2">🛠️ Kegiatan Praktik</h4>
+                                <div class="bg-[#EFF6FF] border-l-4 border-[#3B82F6] p-4 rounded-r-lg">
+                                    <p id="detail-practice" class="text-[#1E3A8A] text-sm italic"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="assessment" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-[#0F172A] mb-2 flex items-center gap-2">⚖️ Kriteria Penilaian Ujian Praktik</h2>
+                    <p class="text-[#475569] text-sm leading-relaxed">
+                        Visualisasi ini merinci metrik evaluasi akhir siswa. Karena berfokus pada keahlian vokasi (PjBL), mayoritas penilaian dititikberatkan pada keberhasilan fungsionalitas sistem.
+                    </p>
+                </div>
+                <div class="chart-container-small">
+                    <canvas id="assessmentChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-[#0F172A] mb-2 flex items-center gap-2">🧰 Rekomendasi Alat & Bahan</h2>
+                    <p class="text-[#475569] text-sm leading-relaxed">
+                        Kebutuhan teknis untuk mendukung simulasi lingkungan industri nyata di laboratorium sekolah.
+                    </p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="p-4 border border-slate-200 rounded-lg flex gap-4 items-start">
+                        <span class="text-2xl mt-1">💿</span>
+                        <div>
+                            <h4 class="font-bold text-[#0F172A]">Sistem Operasi (Server & Client)</h4>
+                            <p class="text-sm text-[#475569]">Debian 11/12 Server, Ubuntu Server 22.04 LTS (ISO). Windows 10/11 atau Linux Desktop untuk pengujian client.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 border border-slate-200 rounded-lg flex gap-4 items-start">
+                        <span class="text-2xl mt-1">⚙️</span>
+                        <div>
+                            <h4 class="font-bold text-[#0F172A]">Mesin Virtualisasi</h4>
+                            <p class="text-sm text-[#475569]">Oracle VirtualBox atau VMware Workstation untuk efisiensi perangkat keras laboratorium.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 border border-slate-200 rounded-lg flex gap-4 items-start">
+                        <span class="text-2xl mt-1">🔌</span>
+                        <div>
+                            <h4 class="font-bold text-[#0F172A]">Aplikasi Pendukung Jaringan</h4>
+                            <p class="text-sm text-[#475569]">PuTTY (Remote SSH), WinSCP/FileZilla (Transfer FTP), Web Browser standar industri (Chrome/Firefox).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-800 text-slate-400 py-8 text-center text-sm border-t-4 border-[#3B82F6] mt-8">
+        <p>Disusun berdasarkan Panduan Kurikulum ASJ TKJ Fase F. Dirancang untuk optimalisasi pengalaman interaktif.</p>
+    </footer>
+
+    <script>
+        const curriculumData = [
+            {
+                id: 1, semester: 1, jp: 15, semName: "Semester Ganjil",
+                title: "Modul 1: OS Jaringan (Server OS)",
+                goal: "Peserta didik mampu merencanakan spesifikasi server, menginstalasi OS berbasis teks (CLI), serta melakukan partisi penyimpanan secara aman.",
+                materials: [
+                    "Perbedaan Sistem Operasi Desktop vs Server.",
+                    "Arsitektur OS Linux (Debian/Ubuntu Server) dan lisensi open-source.",
+                    "Metode instalasi server (Physical, Virtual, Cloud).",
+                    "Manajemen partisi harddisk (Standard partition & konsep LVM dasar).",
+                    "Instalasi sistem operasi Linux Server (Debian/Ubuntu) berbasis CLI."
+                ],
+                practice: "Instalasi Linux Server menggunakan VirtualBox/VMware dengan alokasi sumber daya minimum."
+            },
+            {
+                id: 2, semester: 1, jp: 15, semName: "Semester Ganjil",
+                title: "Modul 2: Jaringan Dasar & SSH",
+                goal: "Peserta didik mampu mengonfigurasi antarmuka jaringan pada server statis/dinamis serta mengelola administrasi server jarak jauh secara aman.",
+                materials: [
+                    "Konfigurasi NIC di Linux (/etc/network/interfaces atau Netplan).",
+                    "Konsep IP Address, Subnetting, Gateway, dan DNS Client pada Server.",
+                    "Pengenalan protokol SSH (Secure Shell) vs Telnet.",
+                    "Instalasi dan konfigurasi SSH Server (openssh-server).",
+                    "Pengamanan SSH (mengubah port default, menonaktifkan login root, otentikasi key-pair)."
+                ],
+                practice: "Konfigurasi IP statis server, pengujian konektivitas, dan remote login menggunakan PuTTY dengan port non-standar."
+            },
+            {
+                id: 3, semester: 1, jp: 15, semName: "Semester Ganjil",
+                title: "Modul 3: DHCP Server",
+                goal: "Peserta didik mampu merencanakan distribusi IP Address secara otomatis dalam jaringan lokal dan mengonfigurasikannya pada server.",
+                materials: [
+                    "Cara kerja protokol DHCP (proses DORA).",
+                    "Instalasi paket DHCP Server (isc-dhcp-server).",
+                    "Konfigurasi Range IP, Gateway, Leasetime, dan DNS Server.",
+                    "Konfigurasi DHCP Reservation (Static IP binding)."
+                ],
+                practice: "Konfigurasi DHCP Server untuk membagikan IP ke client secara otomatis, serta pemesanan IP (reservation) spesifik."
+            },
+            {
+                id: 4, semester: 1, jp: 20, semName: "Semester Ganjil",
+                title: "Modul 4: DNS Server",
+                goal: "Peserta didik mampu mengonfigurasi DNS Server untuk memetakan IP Address menjadi nama domain lokal/internet dan sebaliknya.",
+                materials: [
+                    "Konsep hierarki DNS (Root, TLD, SLD) dan DNS Query.",
+                    "Instalasi paket DNS Server (bind9).",
+                    "Konfigurasi Forward Zone dan Reverse Zone.",
+                    "Konsep DNS Forwarders ke DNS Public.",
+                    "Pengujian resolusi menggunakan nslookup, dig, dan host."
+                ],
+                practice: "Membuat domain lokal sekolah (misal: smk.local) yang mengarah ke IP Server dan memverifikasinya dari sisi Client."
+            },
+            {
+                id: 5, semester: 1, jp: 15, semName: "Semester Ganjil",
+                title: "Modul 5: FTP & Samba Server",
+                goal: "Peserta didik mampu mengonfigurasi media penyimpanan terpusat dan layanan transfer file antar platform yang berbeda.",
+                materials: [
+                    "Konsep File Transfer Protocol (FTP) aktif dan pasif.",
+                    "Instalasi dan konfigurasi FTP Server (vsftpd / proftpd).",
+                    "Konsep Samba Server untuk interoperabilitas Linux dan Windows.",
+                    "Konfigurasi hak akses direktori dan manajemen user (Samba User)."
+                ],
+                practice: "Membuat folder bersama (Shared Folder) di server yang hak aksesnya dibatasi menggunakan autentikasi Windows Client."
+            },
+            {
+                id: 6, semester: 2, jp: 20, semName: "Semester Genap",
+                title: "Modul 6: Web Server & HTTPS",
+                goal: "Peserta didik mampu mengonfigurasi layanan hosting web lokal serta menerapkan enkripsi SSL/TLS untuk keamanan transmisi data web.",
+                materials: [
+                    "Konsep kerja protokol HTTP (Port 80) dan HTTPS (Port 443).",
+                    "Instalasi Web Server (Apache2 atau Nginx).",
+                    "Konfigurasi Virtual Host (multiple domain dalam satu IP).",
+                    "Pengenalan SSL/TLS dan pembuatan Self-Signed Certificate."
+                ],
+                practice: "Meng-hosting halaman web statis HTML dengan dua domain berbeda pada satu server fisik yang sama, serta mengaktifkan HTTPS."
+            },
+            {
+                id: 7, semester: 2, jp: 15, semName: "Semester Genap",
+                title: "Modul 7: Database Server",
+                goal: "Peserta didik mampu menginstalasi server basis data untuk aplikasi web dinamis serta mengelola hak akses database.",
+                materials: [
+                    "Peran Database Server dalam aplikasi web dinamis (LAMP/LNMP).",
+                    "Instalasi database engine (MariaDB atau MySQL).",
+                    "Perintah dasar SQL (Create DB, Create User, Grant Privileges).",
+                    "Instalasi alat manajemen database berbasis web (phpMyAdmin)."
+                ],
+                practice: "Instalasi MariaDB + phpMyAdmin, membuat database baru, dan menghubungkannya dengan CMS sederhana lokal."
+            },
+            {
+                id: 8, semester: 2, jp: 20, semName: "Semester Genap",
+                title: "Modul 8: Mail Server & Webmail",
+                goal: "Peserta didik mampu membangun infrastruktur surat elektronik internal beserta antarmuka web untuk penggunanya.",
+                materials: [
+                    "Komponen Mail Server: MTA, MDA, MUA.",
+                    "Protokol Mail: SMTP (25), POP3 (110), IMAP (143).",
+                    "Instalasi Postfix (MTA) dan Dovecot (POP3/IMAP).",
+                    "Instalasi dan konfigurasi Webmail Client (Roundcube)."
+                ],
+                practice: "Konfigurasi Mail Server lokal dan simulasi pengiriman serta penerimaan email antar user melalui aplikasi Webmail."
+            },
+            {
+                id: 9, semester: 2, jp: 15, semName: "Semester Genap",
+                title: "Modul 9: Keamanan Jaringan & Firewall",
+                goal: "Peserta didik mampu menerapkan kebijakan keamanan dasar pada server guna mencegah akses ilegal.",
+                materials: [
+                    "Konsep keamanan OS server (Hak Akses Berkas/Permission).",
+                    "Pengenalan Firewall bawaan Linux (iptables / UFW).",
+                    "Konfigurasi rule firewall (block port, allow IP, limit login).",
+                    "Konsep dan instalasi Intrusion Detection System (Fail2ban)."
+                ],
+                practice: "Membatasi akses port SSH hanya dari IP Administrator menggunakan UFW, serta memblokir ICMP Ping ke server."
+            },
+            {
+                id: 10, semester: 2, jp: 10, semName: "Semester Genap",
+                title: "Modul 10: Monitoring Server",
+                goal: "Peserta didik mampu memantau kinerja resource server secara visual menggunakan dashboard monitoring.",
+                materials: [
+                    "Pentingnya monitoring berkala pada infrastruktur server.",
+                    "Pengenalan utilitas CLI: top, htop, df, free, iotop.",
+                    "Instalasi aplikasi monitoring berbasis web (Netdata/Cacti)."
+                ],
+                practice: "Instalasi Netdata di server untuk memonitor utilisasi CPU & RAM secara real-time melalui browser client."
+            }
+        ];
+
+        let activeModuleId = null;
+
+        function initApp() {
+            renderModuleLists();
+            initCharts();
+            selectModule(1); 
+        }
+
+        function renderModuleLists() {
+            const list1 = document.getElementById('semester1-list');
+            const list2 = document.getElementById('semester2-list');
+
+            curriculumData.forEach(mod => {
+                const btn = document.createElement('button');
+                btn.className = `module-btn w-full text-left px-4 py-3 border-l-4 border-transparent border-b border-slate-100 text-sm text-slate-600`;
+                btn.id = `btn-mod-${mod.id}`;
+                btn.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="truncate pr-2">${mod.title}</span>
+                        <span class="text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">${mod.jp} JP</span>
+                    </div>
+                `;
+                btn.onclick = () => selectModule(mod.id);
+
+                if (mod.semester === 1) list1.appendChild(btn);
+                else list2.appendChild(btn);
+            });
+        }
+
+        function selectModule(id) {
+            if (activeModuleId) {
+                const oldBtn = document.getElementById(`btn-mod-${activeModuleId}`);
+                if (oldBtn) oldBtn.classList.remove('active');
+            }
+            activeModuleId = id;
+            const newBtn = document.getElementById(`btn-mod-${id}`);
+            if (newBtn) newBtn.classList.add('active');
+
+            const mod = curriculumData.find(m => m.id === id);
+            if (!mod) return;
+
+            document.getElementById('detail-semester').textContent = mod.semName;
+            document.getElementById('detail-semester').className = `text-xs font-bold tracking-wider uppercase mb-1 block ${mod.semester === 1 ? 'text-[#3B82F6]' : 'text-[#0D9488]'}`;
+            document.getElementById('detail-title').textContent = mod.title;
+            document.getElementById('detail-jp').textContent = `${mod.jp} JP`;
+            document.getElementById('detail-goal').textContent = mod.goal;
+            document.getElementById('detail-practice').textContent = mod.practice;
+
+            const matList = document.getElementById('detail-materials');
+            matList.innerHTML = '';
+            mod.materials.forEach(mat => {
+                const li = document.createElement('li');
+                li.textContent = mat;
+                matList.appendChild(li);
+            });
+        }
+
+        function initCharts() {
+            const jpLabels = curriculumData.map(m => m.title.split(':')[0]); // Modul 1, Modul 2, etc.
+            const jpData = curriculumData.map(m => m.jp);
+            const jpColors = curriculumData.map(m => m.semester === 1 ? '#3B82F6' : '#0D9488'); // Blue for Sem 1, Teal for Sem 2
+
+            const ctxBar = document.getElementById('jpBarChart').getContext('2d');
+            new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: jpLabels,
+                    datasets: [{
+                        label: 'Jam Pelajaran (JP)',
+                        data: jpData,
+                        backgroundColor: jpColors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (ctx) => {
+                                    const index = ctx[0].dataIndex;
+                                    return curriculumData[index].title;
+                                },
+                                label: (ctx) => ` Alokasi: ${ctx.raw} JP (${curriculumData[ctx.dataIndex].semName})`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 25, title: { display: true, text: 'Jam Pelajaran (JP)' } }
+                    }
+                }
+            });
+
+            const ctxPie = document.getElementById('assessmentChart').getContext('2d');
+            new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Fungsionalitas Layanan', 'Keamanan Konfigurasi', 'Troubleshooting', 'Dokumentasi & Laporan'],
+                    datasets: [{
+                        data: [60, 20, 10, 10],
+                        backgroundColor: ['#3B82F6', '#0D9488', '#F59E0B', '#64748B'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { family: 'Segoe UI' }, padding: 20 } },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => ` Bobot: ${ctx.raw}%`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
